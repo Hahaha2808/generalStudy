@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AlertCircle, CheckCircle2, Truck, Calculator } from 'lucide-react';
-
+//data và hàm tính toán chi phí vận chuyển
+import { CARRIER_DATA, calculateShippingCost } from './data/carrierData';
 const CARRIERS = [
   { id: 1, name: 'SwiftLogistics', costBase: 15000, time: 1.5, reliability: 0.95 },
   { id: 2, name: 'EcoParcel', costBase: 12000, time: 3.0, reliability: 0.85 },
@@ -49,24 +50,26 @@ const DecisionSupportSystem = () => {
 
   const handleCalculate = () => {
     const [wCost, wTime, wRel] = calculateWeights();
-    
-    const processed = CARRIERS.map(c => {
-      const zoneMult = shipment.zone === 'Far inter-province' ? 2 : shipment.zone === 'Near inter-province' ? 1.5 : 1;
-      const finalCost = c.costBase * shipment.weight * zoneMult;
-      
-      // Normalize scores (lower cost/time is better, higher reliability is better)
-      const costScore = 1 - (finalCost / 100000); 
-      const timeScore = 1 - (c.time / 7);
-      const relScore = c.reliability;
+    const weightInput = parseFloat(shipment.weight) || 0;
 
-      const totalScore = (costScore * wCost) + (timeScore * wTime) + (relScore * wRel);
+    const processed = CARRIER_DATA.map(c => {
+    const finalCost = calculateShippingCost(c, weightInput, shipment.zone);
+    const deliveryTime = c.deliveryTime[shipment.zone];
 
-      return { ...c, finalCost, totalScore };
-    });
+    // Tính điểm chuẩn hóa (càng cao càng tốt)
+    const costScore = finalCost > 0 ? (1 / finalCost) * 100000 : 0; 
+    const timeScore = 1 / deliveryTime;
+    const relScore = c.reliability;
 
-    const filtered = processed.filter(c => c.finalCost <= shipment.budget);
-    setResults(filtered.sort((a, b) => b.totalScore - a.totalScore));
-  };
+    const totalScore = (costScore * wCost) + (timeScore * wTime) + (relScore * wRel);
+
+    return { ...c, finalCost, time: deliveryTime, totalScore };
+  });
+
+  // Lọc theo ngân sách người dùng nhập
+  const filtered = processed.filter(c => c.finalCost <= shipment.budget);
+  setResults(filtered.sort((a, b) => b.totalScore - a.totalScore));
+};
 
   return (
     <div className="min-h-screen bg-gray-50 p-8 font-sans text-gray-900">
