@@ -9,6 +9,13 @@ import {
   Info,
 } from "lucide-react";
 import { CARRIER_DATA, calculateShippingCost } from "./data/carrierData";
+import { calculateAHP, buildComparisonMatrix } from "./algorithm/ahp";
+import {
+  calculateTOPSIS,
+  prepareCarrierAlternatives,
+  getCarrierCriteriaNames,
+  getCarrierCriteriaTypes,
+} from "./algorithm/topsis";
 
 const DecisionSupportSystem = () => {
   const [shipment, setShipment] = useState({
@@ -26,75 +33,59 @@ const DecisionSupportSystem = () => {
   });
   const [results, setResults] = useState(null);
   const [cr, setCr] = useState(0);
+  const [isConsistent, setIsConsistent] = useState(true);
 
   const calculateWeights = () => {
-    const getVal = (pair) =>
-      pair.winner === "left" ? pair.scale : 1 / pair.scale;
-    const matrix = [
-      [
-        1,
-        getVal(comparisons.cost_time),
-        getVal(comparisons.cost_rel),
-        getVal(comparisons.cost_sec),
-      ],
-      [
-        1 / getVal(comparisons.cost_time),
-        1,
-        getVal(comparisons.time_rel),
-        getVal(comparisons.time_sec),
-      ],
-      [
-        1 / getVal(comparisons.cost_rel),
-        1 / getVal(comparisons.time_rel),
-        1,
-        getVal(comparisons.rel_sec),
-      ],
-      [
-        1 / getVal(comparisons.cost_sec),
-        1 / getVal(comparisons.time_sec),
-        1 / getVal(comparisons.rel_sec),
-        1,
-      ],
-    ];
-    const rowProducts = matrix.map((row) =>
-      Math.pow(
-        row.reduce((a, b) => a * b),
-        1 / 4,
-      ),
-    );
-    const sumProducts = rowProducts.reduce((a, b) => a + b);
-    const weights = rowProducts.map((p) => p / sumProducts);
-    const colSums = [0, 1, 2, 3].map((j) =>
-      matrix.reduce((sum, row) => sum + row[j], 0),
-    );
-    const lambdaMax = weights.reduce((acc, w, i) => acc + w * colSums[i], 0);
-    const CI = (lambdaMax - 4) / 3;
-    setCr(CI / 0.9);
-    return weights;
+    // Build the comparison matrix from user inputs
+    const comparisonMatrix = buildComparisonMatrix(comparisons);
+
+    // Calculate AHP weights and consistency using principal eigenvector method
+    const ahpResult = calculateAHP(comparisonMatrix);
+
+    // Set the consistency ratio
+    setCr(ahpResult.CR);
+
+    setIsConsistent(ahpResult.isConsistent);
+
+    // Return the weights (principal eigenvector)
+    return ahpResult.weights;
   };
 
   const handleCalculate = () => {
-    const [wCost, wTime, wRel, wSec] = calculateWeights();
-    const processed = CARRIER_DATA.map((c) => {
-      const finalCost = calculateShippingCost(
-        c,
-        parseFloat(shipment.weight),
-        shipment.zone,
-      );
-      const deliveryTime = c.deliveryTime[shipment.zone];
-      const costScore = finalCost > 0 ? (1 / finalCost) * 20000 : 0;
-      const totalScore =
-        costScore * wCost +
-        (1 / deliveryTime) * wTime +
-        c.reliability * wRel +
-        (c.securityScore / 10) * wSec;
-      return { ...c, finalCost, time: deliveryTime, totalScore };
-    });
-    setResults(
-      processed
-        .filter((c) => c.finalCost <= shipment.budget)
-        .sort((a, b) => b.totalScore - a.totalScore),
+    const ahpWeights = calculateWeights();
+
+    // Prepare carrier data for TOPSIS analysis
+    const alternatives = prepareCarrierAlternatives(
+      CARRIER_DATA,
+      parseFloat(shipment.weight),
+      shipment.zone,
+      calculateShippingCost,
     );
+
+    // Get criteria configuration
+    const criteriaNames = getCarrierCriteriaNames();
+    const criteriaTypes = getCarrierCriteriaTypes();
+
+    // Calculate TOPSIS rankings
+    const topsisResults = calculateTOPSIS(
+      alternatives,
+      criteriaNames,
+      ahpWeights,
+      criteriaTypes,
+    );
+
+    // Filter by budget and prepare results
+    const processed = topsisResults.map((result) => {
+      const carrier = CARRIER_DATA.find((c) => c.name === result.name);
+      return {
+        ...carrier,
+        ...result,
+        finalCost: result.metrics.cost,
+        time: result.metrics.time,
+      };
+    }).filter((c) => c.finalCost <= shipment.budget);
+
+    setResults(processed);
   };
 
   const updateComparison = (key, val) => {
@@ -270,9 +261,9 @@ const DecisionSupportSystem = () => {
 
               {/* CR Alert */}
               <div
-                className={`mt-10 p-4 rounded-xl flex items-center gap-3 border ${cr > 0.1 ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"}`}
+                className={`mt-10 p-4 rounded-xl flex items-center gap-3 border ${!isConsistent ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"}`}
               >
-                {cr > 0.1 ? (
+                {!isConsistent ? (
                   <AlertCircle size={20} />
                 ) : (
                   <CheckCircle2 size={20} />
@@ -281,7 +272,7 @@ const DecisionSupportSystem = () => {
                   <span className="font-bold">
                     Consistency Ratio (CR): {cr.toFixed(3)}
                   </span>
-                  {cr > 0.1
+                  {!isConsistent
                     ? " — Your choices are contradictory. Please adjust the sliders for a logical result."
                     : " — Your preferences are perfectly consistent!"}
                 </div>
@@ -290,7 +281,7 @@ const DecisionSupportSystem = () => {
 
             <button
               onClick={handleCalculate}
-              disabled={cr > 0.1}
+              // disabled={cr > 0.1}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 transition-all flex items-center justify-center gap-2 mb-10 active:scale-95"
             >
               Analyze & Generate Recommendations
@@ -299,12 +290,12 @@ const DecisionSupportSystem = () => {
         </div>
 
         {/* Results Section */}
-        {results && (
+        {isConsistent && results && (
           <div className="space-y-6 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
             <h2 className="text-2xl font-black text-slate-800 flex items-center gap-3">
               Best Match Recommendations{" "}
               <span className="text-sm font-normal text-slate-400 opacity-70">
-                / Calculated via AHP
+                / Ranked via TOPSIS (with AHP weights)
               </span>
             </h2>
             <div className="grid gap-6">
@@ -327,7 +318,7 @@ const DecisionSupportSystem = () => {
                           </span>
                           <span className="w-1 h-1 bg-slate-300 rounded-full"></span>
                           <span>
-                            Priority Score: {(c.totalScore * 100).toFixed(1)}%
+                            TOPSIS Score: {(c.topsisScore * 100).toFixed(1)}%
                           </span>
                         </div>
                         <h3 className="text-3xl font-black text-slate-900 mb-6">
