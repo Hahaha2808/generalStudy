@@ -138,6 +138,7 @@ const DecisionSupportSystem = () => {
         {/* Calculate button */}
         <button
           onClick={handleCalculate}
+          disabled={!isConsistent}
           className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 transition-all flex items-center justify-center gap-2 mb-10 active:scale-95"
         >
           Analyze &amp; Generate Recommendations

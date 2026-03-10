@@ -50,19 +50,10 @@ function getCellHeatmapClass(value) {
   return "bg-blue-200";
 }
 
-function formatValue(value, isUpper) {
-  if (value === 1) return "1";
-  if (isUpper) {
-    // Show integer for upper triangle
-    return Math.round(value * 10) / 10 >= 1
-      ? Math.round(value).toString()
-      : value.toFixed(2);
-  } else {
-    // Show reciprocal fraction for lower triangle
-    const inv = 1 / value;
-    const rounded = Math.round(inv);
-    return `1/${rounded}`;
-  }
+function formatValue(value) {
+  if (value >= 1) return value;
+  const inv = 1 / value;
+  return `1/${inv}`;
 }
 
 const MatrixTable = ({ comparisons, activeKey }) => {
@@ -77,79 +68,71 @@ const MatrixTable = ({ comparisons, activeKey }) => {
   }, [comparisons]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-      <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">
-        AHP Pairwise Matrix
-      </h3>
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">
+          AHP Pairwise Matrix
+        </h3>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-center text-sm border-collapse">
-          <thead>
+        <div className="overflow-x-auto">
+          <table className="w-full text-center text-sm border-collapse">
+            <thead>
             <tr>
               <th className="p-1.5 text-left text-[11px] text-slate-400 font-semibold w-24"></th>
               {CRITERIA.map((c) => (
-                <th
-                  key={c}
-                  className="p-1.5 text-[11px] font-black text-slate-600 uppercase tracking-tight"
-                >
-                  {c}
-                </th>
+                  <th
+                      key={c}
+                      className="p-1.5 text-[11px] font-black text-slate-600 uppercase tracking-tight"
+                  >
+                    {c}
+                  </th>
               ))}
             </tr>
-          </thead>
-          <tbody>
+            </thead>
+            <tbody>
             {CRITERIA_KEYS.map((rowKey, rowIdx) => (
-              <tr key={rowKey}>
-                <td className="p-1.5 text-left text-[11px] font-black text-slate-600 uppercase tracking-tight whitespace-nowrap">
-                  {CRITERIA[rowIdx]}
-                </td>
-                {CRITERIA_KEYS.map((colKey, colIdx) => {
-                  const isDiagonal = rowIdx === colIdx;
-                  const isUpper = rowIdx < colIdx;
-                  const isLower = rowIdx > colIdx;
+                <tr key={rowKey}>
+                  <td className="p-1.5 text-left text-[11px] font-black text-slate-600 uppercase tracking-tight whitespace-nowrap">
+                    {CRITERIA[rowIdx]}
+                  </td>
+                  {CRITERIA_KEYS.map((colKey, colIdx) => {
+                    const isDiagonal = rowIdx === colIdx;
+                    const isUpper = rowIdx < colIdx;
+                    const isLower = rowIdx > colIdx;
 
-                  const pairKey = isUpper
-                    ? getActivePairKey(rowIdx, colIdx)
-                    : isLower
-                      ? getActivePairKey(colIdx, rowIdx)
-                      : null;
+                    const pairKey = isUpper
+                        ? getActivePairKey(rowIdx, colIdx)
+                        : isLower
+                            ? getActivePairKey(colIdx, rowIdx)
+                            : null;
 
-                  const isActive = activeKey && pairKey === activeKey;
-                  const value = isDiagonal
-                    ? 1
-                    : getRawValue(comparisons, rowKey, colKey);
+                    const isActive = activeKey && pairKey === activeKey;
+                    const value = isDiagonal
+                        ? 1
+                        : getRawValue(comparisons, rowKey, colKey);
 
-                  const isEqual = value === 1 && !isDiagonal;
-                  const heatmap = isUpper ? getCellHeatmapClass(value) : "";
+                    const heatmap = isUpper ? getCellHeatmapClass(value) : "";
 
-                  return (
-                    <td
-                      key={colKey}
-                      className={[
-                        "p-1.5 text-center rounded transition-all",
-                        isDiagonal
-                          ? "bg-slate-100 text-slate-400 text-xs font-bold"
-                          : isUpper
-                            ? `font-black text-slate-800 text-xs ${heatmap} ${isActive ? "ring-2 ring-blue-400 ring-inset rounded" : ""}`
-                            : `text-slate-400 text-xs opacity-60 ${isActive ? "ring-2 ring-blue-300 ring-inset rounded" : ""}`,
-                        isEqual && !isDiagonal ? "opacity-40" : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {isDiagonal
-                        ? "1"
-                        : isUpper
-                          ? isEqual
-                            ? "—"
-                            : formatValue(value, true)
-                          : isEqual
-                            ? "—"
-                            : formatValue(value, false)}
-                    </td>
-                  );
-                })}
-              </tr>
+                    return (
+                        <td
+                            key={colKey}
+                            className={[
+                              "p-1.5 text-center rounded transition-all",
+                              isDiagonal
+                                  ? "bg-slate-100 text-slate-400 text-xs font-bold"
+                                  : isUpper
+                                      ? `font-black text-slate-800 text-xs ${heatmap} ${isActive ? "ring-2 ring-blue-400 ring-inset rounded" : ""}`
+                                      : `text-slate-400 text-xs opacity-60 ${isActive ? "ring-2 ring-blue-300 ring-inset rounded" : ""}`,
+                            ]
+                                .filter(Boolean)
+                                .join(" ")}
+                        >
+                          {isDiagonal
+                              ? "1"
+                              : formatValue(value)}
+                        </td>
+                    );
+                  })}
+                </tr>
             ))}
 
             {/* Weight row */}
@@ -158,34 +141,34 @@ const MatrixTable = ({ comparisons, activeKey }) => {
                 Weight
               </td>
               {weights.map((w, i) => (
-                <td
-                  key={i}
-                  className="p-1.5 text-center text-xs font-black text-blue-600"
-                >
-                  {(w * 100).toFixed(1)}%
-                </td>
+                  <td
+                      key={i}
+                      className="p-1.5 text-center text-xs font-black text-blue-600"
+                  >
+                    {(w * 100).toFixed(1)}%
+                  </td>
               ))}
             </tr>
-          </tbody>
-        </table>
-      </div>
+            </tbody>
+          </table>
+        </div>
 
-      {/* Legend */}
-      <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-slate-400">
+        {/* Legend */}
+        <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-slate-400">
         <span className="flex items-center gap-1">
           <span className="inline-block w-3 h-3 rounded bg-blue-50 border border-blue-100"></span>
           Low (1–3)
         </span>
-        <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1">
           <span className="inline-block w-3 h-3 rounded bg-blue-100 border border-blue-200"></span>
           Medium (4–6)
         </span>
-        <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1">
           <span className="inline-block w-3 h-3 rounded bg-blue-200 border border-blue-300"></span>
           High (7–9)
         </span>
+        </div>
       </div>
-    </div>
   );
 };
 
