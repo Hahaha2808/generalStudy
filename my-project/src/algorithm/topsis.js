@@ -192,7 +192,8 @@ export function calculateTOPSIS(
   for (let i = 0; i < m; i++) {
     decisionMatrix[i] = [];
     for (let j = 0; j < n; j++) {
-      decisionMatrix[i][j] = alternatives[i][criteriaNames[j]];
+      const val = alternatives[i][criteriaNames[j]];
+      decisionMatrix[i][j] = (val !== undefined && !isNaN(val)) ? val : 0;
     }
   }
 
@@ -261,7 +262,7 @@ export function prepareCarrierAlternatives(
   return carriers.map((carrier) => ({
     name: carrier.name,
     cost: shippingCostCalculator(carrier, weight, zone),
-    time: carrier.deliveryTime[zone],
+    time: carrier.deliveryTime?.[zone] ?? Infinity,
     reliability: carrier.reliability,
     security: carrier.infoSecurity,
   }));
@@ -273,7 +274,8 @@ export function prepareCarrierAlternatives(
  */
 export function getCarrierCriteriaTypes() {
   // Order: cost, time, reliability, security
-  return ["cost", "benefit", "benefit", "benefit"];
+  // Both cost and time are "cost" type — lower is better
+  return ["cost", "cost", "benefit", "benefit"];
 }
 
 /**

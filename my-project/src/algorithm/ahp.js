@@ -18,7 +18,7 @@ const MAX_ACCEPTABLE_CR = 0.1;
  */
 function powerIteration(matrix, maxIterations = 100, tolerance = 1e-9) {
   const n = matrix.length;
-  let v = new Array(n).fill(1 / n); // Initial vector
+  let v = new Array(n).fill(1 / n); // Initial vector (already sums to 1)
 
   for (let iteration = 0; iteration < maxIterations; iteration++) {
     // Multiply matrix by vector: Av
@@ -29,15 +29,13 @@ function powerIteration(matrix, maxIterations = 100, tolerance = 1e-9) {
       }
     }
 
-    // Calculate the norm (L2 norm)
-    const norm = Math.sqrt(Av.reduce((sum, val) => sum + val * val, 0));
-
-    // Normalize the vector
-    const v_new = Av.map((val) => val / norm);
+    // Normalize by SUM (not L2 norm) — AHP requires a priority vector that sums to 1
+    const sum = Av.reduce((s, val) => s + val, 0);
+    const v_new = Av.map((val) => val / sum);
 
     // Check for convergence
     const diff = Math.sqrt(
-      v_new.reduce((sum, val, i) => sum + Math.pow(val - v[i], 2), 0),
+      v_new.reduce((s, val, i) => s + Math.pow(val - v[i], 2), 0),
     );
 
     if (diff < tolerance) {
@@ -47,6 +45,7 @@ function powerIteration(matrix, maxIterations = 100, tolerance = 1e-9) {
     v = v_new;
   }
 
+  console.warn("AHP power iteration did not converge within", maxIterations, "iterations — returning best estimate.");
   return v;
 }
 
@@ -173,7 +172,7 @@ export function buildComparisonMatrix(comparisons) {
   const getVal = (pair) => {
     if (pair.winner === "equal") return 1;
     if (pair.winner === "left") return pair.scale;
-    if (pair.winner === "right") return 1 / pair.scale;
+    if (pair.winner === "right") return pair.scale > 0 ? 1 / pair.scale : 1;
     return 1;
   };
 
