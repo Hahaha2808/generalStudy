@@ -6,13 +6,13 @@ import SaatyCrLive from "./SaatyCrLive";
 const COMPARISON_PAIRS = [
   {
     key: "cost_time",
-    l: "Cheaper",
-    r: "Faster",
+    l: "Low Cost",
+    r: "Low Delivery Time",
     q: "Do you prioritize shipping cost or delivery speed?",
   },
   {
     key: "cost_rel",
-    l: "Budget",
+    l: "Low Cost",
     r: "Reliability",
     q: "Is a lower price more important than successful delivery rate?",
   },
@@ -24,13 +24,13 @@ const COMPARISON_PAIRS = [
   },
   {
     key: "time_rel",
-    l: "Speed",
-    r: "Stability",
+    l: "Low Delivery Time",
+    r: "Reliability",
     q: "Is fast delivery or operational consistency more critical?",
   },
   {
     key: "time_sec",
-    l: "Speed",
+    l: "Low Delivery Time",
     r: "Security",
     q: "Time-to-door vs information security standards?",
   },
