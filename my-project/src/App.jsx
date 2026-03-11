@@ -103,11 +103,10 @@ const DecisionSupportSystem = () => {
         {/* Header */}
         <div className="mb-10 text-center md:text-left">
           <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight mb-2">
-            Smart Carrier Selector
+            Last Mile Delivery Selector
           </h1>
           <p className="text-slate-500">
-            AI-driven logistics selection using the Analytic Hierarchy Process
-            (AHP).
+            Logistics selection using the Analytic Hierarchy Process (AHP).
           </p>
         </div>
 
